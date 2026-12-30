@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { VoiceStudioPanel } from './components/VoiceStudioPanel';
+import { CHESSAOS_BRAND } from './story/chessaosBrand';
 import { PivotAudioEngine } from './story/pivotAudio';
 import { CANVAS_H, CANVAS_W, PivotFilmEngine } from './story/pivotEngine';
 import {
@@ -211,7 +212,7 @@ export default function App() {
       const chosen = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
       const ext = chosen?.ext ?? 'webm';
       const blobType = chosen?.mime ?? 'video/webm';
-      const filename = `the-pivot-9x16.${ext}`;
+      const filename = `the-pivot-chessaos-9x16.${ext}`;
 
       const recorder = chosen
         ? new MediaRecorder(combined, { mimeType: chosen.mime, videoBitsPerSecond: 10_000_000 })
@@ -414,13 +415,28 @@ export default function App() {
               <h1 className="font-cinema text-2xl sm:text-3xl font-medium tracking-tight text-[#F2EFE9] whitespace-nowrap">
                 The Pivot
               </h1>
-              <span className="font-timecode text-xs text-[#F2EFE9]/55 whitespace-nowrap">
-                9:16 · 1080×1920 · 0:35
+              <a
+                href={CHESSAOS_BRAND.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-tight text-[#F2EFE9]/80 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              >
+                <img
+                  src={CHESSAOS_BRAND.iconAsset}
+                  alt="Chessaos"
+                  className="w-4 h-4 rounded-sm object-cover"
+                />
+                <span>
+                  Chess<span className="text-[#28C9AA]">aos</span>
+                </span>
+              </a>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-[#F2EFE9]/55">
+              <span>5:00 a.m. kitchen · Record voices &amp; export 9:16</span>
+              <span className="font-timecode text-[11px] text-[#F2EFE9]/45 whitespace-nowrap shrink-0">
+                1080×1920 · 0:35
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#F2EFE9]/55">
-              5:00 a.m. kitchen · Record your own voices &amp; download 9:16 video
-            </p>
           </div>
 
           {/* Transport, Download & Toggles */}

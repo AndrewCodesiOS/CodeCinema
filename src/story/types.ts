@@ -43,7 +43,7 @@ export const SHOTS: ShotCue[] = [
     timeRange: '0:04 – 0:09',
     start: 4.2,
     end: 9.0,
-    description: 'He stares at 0 sign-ups on the laptop and adjusts his sunglasses.',
+    description: 'He stares at 0 sign-ups on chessaos.com and adjusts his sunglasses.',
   },
   {
     id: 3,

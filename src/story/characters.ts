@@ -1,3 +1,4 @@
+import { drawChaosTile, drawChessaosEmblem } from './chessaosBrand';
 import { clamp, lerp, roundRectPath } from './math';
 
 /* ============================================================================
@@ -57,6 +58,9 @@ export function drawCoffeeMug(
   ctx.fillStyle = 'rgba(220, 238, 255, 0.35)';
   ctx.fillRect(-12, -25, 3, 22);
 
+  // Subtle dim Chessaos knight-in-diamond print on the ceramic mug
+  drawChessaosEmblem(ctx, 1, -13, 12.5, 0.36);
+
   // Dark coffee liquid ellipse
   ctx.fillStyle = '#24150F';
   ctx.beginPath();
@@ -96,9 +100,9 @@ export function drawLaptopProp(
   ctx.fillStyle = 'rgba(204, 232, 255, 0.32)';
   ctx.fillRect(-52, -4, 104, 1.8);
 
-  // Keyboard recess faint cyan backlight when open
+  // Keyboard recess faint teal-cyan backlight when open
   if (open > 0.1) {
-    ctx.fillStyle = `rgba(154, 228, 255, ${(0.45 * open).toFixed(2)})`;
+    ctx.fillStyle = `rgba(92, 226, 206, ${(0.48 * open).toFixed(2)})`;
     ctx.fillRect(-38, -5, 72, 2);
   }
 
@@ -110,7 +114,7 @@ export function drawLaptopProp(
   const tipX = hingeX + Math.cos(lidAngle) * lidLen;
   const tipY = hingeY + Math.sin(lidAngle) * lidLen;
 
-  // Volumetric cyan screen light cast left toward HIM
+  // Volumetric cool teal-cyan screen light cast left toward HIM
   if (open > 0.08) {
     const glow = ctx.createRadialGradient(
       (hingeX + tipX) * 0.5 - 12,
@@ -120,8 +124,8 @@ export function drawLaptopProp(
       (hingeY + tipY) * 0.5 - 10,
       140
     );
-    glow.addColorStop(0, `rgba(154, 232, 255, ${(0.38 * open).toFixed(3)})`);
-    glow.addColorStop(1, 'rgba(110, 194, 246, 0)');
+    glow.addColorStop(0, `rgba(96, 226, 208, ${(0.34 * open).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(72, 178, 214, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(hingeX - 38, hingeY - 40, 140, 0, Math.PI * 2);
@@ -139,7 +143,7 @@ export function drawLaptopProp(
 
   // Inner glowing LCD panel edge
   if (open > 0.05) {
-    ctx.strokeStyle = `rgba(186, 240, 255, ${open.toFixed(2)})`;
+    ctx.strokeStyle = `rgba(148, 240, 226, ${open.toFixed(2)})`;
     ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.moveTo(hingeX - 2, hingeY - 3);
@@ -258,9 +262,9 @@ export function drawRolledChessBoard(
   ctx.ellipse(0, rad + 2, len * 0.48, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tournament green & cream vinyl cylinder
+  // Monochrome Chessaos vinyl cylinder with subtle dashed-teal chaos tiles
   roundRectPath(ctx, -len * 0.5, -rad, len, rad * 2, 6);
-  ctx.fillStyle = '#1F6344';
+  ctx.fillStyle = '#383E45';
   ctx.fill();
 
   ctx.save();
@@ -268,16 +272,19 @@ export function drawRolledChessBoard(
   const sq = 11;
   for (let col = 0; col < 8; col++) {
     for (let row = 0; row < 2; row++) {
-      if ((col + row) % 2 === 0) {
-        ctx.fillStyle = '#E0DAC7';
-        ctx.fillRect(-len * 0.5 + col * sq, -rad + row * sq, sq, sq);
-      }
+      const isLight = (col + row) % 2 === 0;
+      const isChaosTile =
+        (col === 1 && row === 0) ||
+        (col === 2 && row === 1) ||
+        (col === 5 && row === 0) ||
+        (col === 6 && row === 1);
+      drawChaosTile(ctx, -len * 0.5 + col * sq, -rad + row * sq, sq, isLight, isChaosTile, 0.95);
     }
   }
   const cylGrad = ctx.createLinearGradient(0, -rad, 0, rad);
   cylGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
   cylGrad.addColorStop(0.45, 'rgba(0,0,0,0)');
-  cylGrad.addColorStop(1, 'rgba(0,0,0,0.54)');
+  cylGrad.addColorStop(1, 'rgba(0,0,0,0.58)');
   ctx.fillStyle = cylGrad;
   ctx.fillRect(-len * 0.5, -rad, len, rad * 2);
   ctx.restore();

@@ -9,6 +9,12 @@ import {
   drawRolledChessBoard,
   drawTravelChessClock,
 } from './characters';
+import {
+  CHESSAOS_BRAND,
+  drawChaosTile,
+  drawChessaosEmblem,
+  drawChessaosWordmark,
+} from './chessaosBrand';
 import { drawKitchenBackground, drawWoodenTable } from './kitchenSet';
 import {
   clamp,
@@ -169,6 +175,23 @@ export class PivotFilmEngine {
       this.drawSafeZoneOverlay(ctx);
     }
 
+    // Whisper-subtle closing indie credit ("chessaos.com") on the final forehead-palm beat
+    if (t > 32.7 && t < SHORT_DURATION - 0.15) {
+      const creditIn = smoothstep(32.7, 33.35, t);
+      const creditOut = 1 - smoothstep(SHORT_DURATION - 0.9, SHORT_DURATION - 0.2, t);
+      const ca = Math.min(creditIn, creditOut) * 0.72;
+      if (ca > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = ca;
+        drawChessaosEmblem(ctx, CANVAS_W * 0.5 - 52, 134, 15, 0.95);
+        ctx.fillStyle = '#DCE4EA';
+        ctx.font = '500 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(CHESSAOS_BRAND.domain, CANVAS_W * 0.5 - 38, 138);
+        ctx.restore();
+      }
+    }
+
     // Subtle fade-in at 0:00 and serene fade-out at 0:34.5–0:35.4
     let fadeBlack = 0;
     if (t < 0.35) fadeBlack = 1 - t / 0.35;
@@ -275,75 +298,99 @@ export class PivotFilmEngine {
     const scrH = 184;
 
     ctx.save();
-    // Cyan display aura spilling onto his hoodie & frame
+    // Subtle Chessaos teal-cyan display aura spilling onto his hoodie & frame
     const scrHalo = ctx.createRadialGradient(270, 720, 20, 270, 720, 270);
-    scrHalo.addColorStop(0, 'rgba(136, 224, 255, 0.3)');
-    scrHalo.addColorStop(1, 'rgba(100, 180, 235, 0)');
+    scrHalo.addColorStop(0, 'rgba(64, 214, 192, 0.24)');
+    scrHalo.addColorStop(0.55, 'rgba(84, 174, 220, 0.12)');
+    scrHalo.addColorStop(1, 'rgba(40, 120, 150, 0)');
     ctx.fillStyle = scrHalo;
     ctx.fillRect(0, 510, CANVAS_W, 420);
 
     // Brushed metallic laptop display bezel
     roundRectPath(ctx, scrX, scrY, scrW, scrH, 13);
-    ctx.fillStyle = '#090F18';
+    ctx.fillStyle = '#07090B';
     ctx.fill();
-    ctx.strokeStyle = '#475D7A';
+    ctx.strokeStyle = '#36444D';
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Inner glowing dashboard screen
+    // Authentic Chessaos.com dark charcoal dashboard surface
     roundRectPath(ctx, scrX + 10, scrY + 10, scrW - 20, scrH - 20, 7);
     const uiGrad = ctx.createLinearGradient(scrX, scrY, scrX, scrY + scrH);
-    uiGrad.addColorStop(0, '#11253D');
-    uiGrad.addColorStop(1, '#091423');
+    uiGrad.addColorStop(0, '#121619');
+    uiGrad.addColorStop(1, '#090B0D');
     ctx.fillStyle = uiGrad;
     ctx.fill();
 
-    // Top browser bar
-    ctx.fillStyle = '#1D3552';
-    ctx.fillRect(scrX + 10, scrY + 10, scrW - 20, 24);
-    ctx.fillStyle = '#9BC8EA';
+    // Top browser bar with chessaos.com URL + crisp Chessaos wordmark & emblem
+    ctx.fillStyle = '#171C20';
+    ctx.fillRect(scrX + 10, scrY + 10, scrW - 20, 25);
+    ctx.fillStyle = 'rgba(40, 201, 170, 0.14)';
+    ctx.fillRect(scrX + 10, scrY + 34, scrW - 20, 1);
+
+    drawChessaosEmblem(ctx, scrX + 24, scrY + 22.5, 13, 0.95);
+    ctx.fillStyle = '#9BA7AE';
     ctx.font = '500 10.5px "JetBrains Mono", monospace';
-    ctx.fillText('chess-startup.io / live-signups', scrX + 24, scrY + 26);
+    ctx.fillText('chessaos.com / live-signups', scrX + 36, scrY + 26);
+    drawChessaosWordmark(ctx, scrX + scrW - 22, scrY + 26.5, 11.5, 'right');
 
     // Giant stark "0" sign-ups counter
-    ctx.fillStyle = '#84B4D8';
-    ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('TOTAL SIGN-UPS', scrX + 28, scrY + 64);
+    ctx.fillStyle = '#85939C';
+    ctx.font = '600 10.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('TOTAL SIGN-UPS', scrX + 26, scrY + 62);
 
-    ctx.fillStyle = '#D8F5FF';
+    ctx.fillStyle = '#F2F6F8';
     ctx.font = '600 74px "JetBrains Mono", monospace';
-    ctx.fillText('0', scrX + 28, scrY + 142);
+    ctx.fillText('0', scrX + 26, scrY + 140);
+
+    // Subtle chaos-tile status tagline beneath the zero
+    ctx.fillStyle = '#28C9AA';
+    ctx.font = '500 9.5px "JetBrains Mono", monospace';
+    ctx.fillText('16 TILES ARMED', scrX + 26, scrY + 158);
 
     // Flatline chart + Poland: 0 detail
-    const gx = scrX + 148;
-    const gy = scrY + 136;
-    ctx.strokeStyle = 'rgba(136, 204, 244, 0.25)';
+    const gx = scrX + 144;
+    const gy = scrY + 140;
+    const chartW = 190;
+    ctx.strokeStyle = 'rgba(139, 150, 158, 0.24)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(gx, gy - 68);
     ctx.lineTo(gx, gy);
-    ctx.lineTo(gx + 234, gy);
+    ctx.lineTo(gx + chartW, gy);
     ctx.stroke();
 
-    // Dead flatline right along zero
-    ctx.strokeStyle = '#74DBFF';
-    ctx.lineWidth = 2.6;
+    // Dead flatline right along zero in Chessaos teal
+    ctx.strokeStyle = CHESSAOS_BRAND.colors.teal;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(gx, gy - 2);
-    ctx.lineTo(gx + 230, gy - 2);
+    ctx.lineTo(gx + chartW - 4, gy - 2);
     ctx.stroke();
 
-    ctx.fillStyle = '#8BB6D8';
-    ctx.font = '500 11px "JetBrains Mono", monospace';
-    ctx.fillText('TODAY: 0  ·  ALL TIME: 0', gx + 10, scrY + 76);
-    ctx.fillStyle = '#B8D8F0';
-    ctx.fillText('POLAND (LAST VISIT): GONE', gx + 10, scrY + 98);
+    ctx.fillStyle = '#8E9CA5';
+    ctx.font = '500 10.5px "JetBrains Mono", monospace';
+    ctx.fillText('TODAY: 0  ·  ALL TIME: 0', gx + 8, scrY + 76);
+    ctx.fillStyle = '#CFD8DE';
+    ctx.fillText('POLAND (LAST VISIT): GONE', gx + 8, scrY + 98);
+
+    // Miniature 2x2 Chessaos chaos-tile board preview tucked in right corner
+    const mbX = scrX + scrW - 68;
+    const mbY = scrY + 114;
+    const tileS = 22;
+    drawChaosTile(ctx, mbX, mbY, tileS, true, true, 0.92);
+    drawChaosTile(ctx, mbX + tileS, mbY, tileS, false, false, 0.92);
+    drawChaosTile(ctx, mbX, mbY + tileS, tileS, false, false, 0.92);
+    drawChaosTile(ctx, mbX + tileS, mbY + tileS, tileS, true, true, 0.92);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mbX, mbY, tileS * 2, tileS * 2);
 
     // Subtle glass glare streak across display
     ctx.save();
     roundRectPath(ctx, scrX + 10, scrY + 10, scrW - 20, scrH - 20, 7);
     ctx.clip();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
     ctx.beginPath();
     ctx.moveTo(scrX + 290, scrY);
     ctx.lineTo(scrX + 370, scrY);
