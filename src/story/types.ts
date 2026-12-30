@@ -22,8 +22,9 @@ export interface PivotRenderOptions {
   captionsOn: boolean;
   safeZones: boolean;
   isPlaying: boolean;
-  liveVoiceLevel?: number; // 0..1 live amplitude from custom recorded voice for real lip-sync
+  liveVoiceLevel?: number; // 0..1 live amplitude from AI or custom recorded voice for real lip-sync
   liveVoiceSpeaker?: Speaker | null;
+  hasRealVoiceTrack?: boolean; // true when active dialogue line has an AI or custom audio buffer (prevents ghost flapping)
 }
 
 export const SHORT_DURATION = 35.4;
@@ -59,7 +60,7 @@ export const SHOTS: ShotCue[] = [
     timeRange: '0:14 – 0:22',
     start: 13.6,
     end: 21.8,
-    description: 'Laptop clicks shut. Backpack zips. Chess clock slung over his shoulder.',
+    description: 'Laptop shuts into his backpack. Bag zips. Chess clock pocketed.',
   },
   {
     id: 5,
@@ -83,42 +84,42 @@ export const DIALOGUE_LINES: DialogueLine[] = [
   {
     id: 1,
     speaker: 'HER',
-    start: 0.45,
-    end: 3.85,
+    start: 0.35,
+    end: 4.05,
     text: 'Why are you packing a suitcase at 5 a.m.?',
   },
   {
     id: 2,
     speaker: 'HIM',
     start: 4.65,
-    end: 8.65,
+    end: 8.55,
     text: 'Zero sign-ups. Not even the guy from Poland.',
   },
   {
     id: 3,
     speaker: 'HER',
     start: 9.45,
-    end: 13.25,
+    end: 12.75,
     text: 'So you’re finally shutting the website down?',
   },
   {
     id: 4,
     speaker: 'HIM',
-    start: 14.55,
-    end: 21.35,
+    start: 14.85,
+    end: 20.65,
     text: 'No. I’m moving to New York. If they won’t come to the site, I’m going to Central Park. Forever.',
   },
   {
     id: 5,
     speaker: 'HER',
     start: 22.15,
-    end: 26.15,
+    end: 26.0,
     text: 'You’re going to play strangers in the park for the rest of your life?',
   },
   {
     id: 6,
     speaker: 'HIM',
-    start: 29.15,
+    start: 29.25,
     end: 32.45,
     text: 'I’ll send postcards. Tell the landlords I’m playing the Sicilian Defense now.',
   },

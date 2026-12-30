@@ -70,6 +70,7 @@ export class PivotFilmEngine {
       safeZones,
       liveVoiceLevel = 0,
       liveVoiceSpeaker = null,
+      hasRealVoiceTrack = false,
     } = opts;
 
     this.frameCount++;
@@ -79,18 +80,22 @@ export class PivotFilmEngine {
     const shot = getShotAtTime(t);
     const dialogue = getActiveDialogue(t);
 
-    // Use real recorded voice audio amplitude for lip-sync whenever active,
-    // otherwise fall back smoothly to procedural syllable animation.
+    // Exact waveform-driven lip-sync whenever a real AI or custom recorded track exists.
+    // Never ghost-flap the mouth after the speaker's real voice clip finishes!
     const herSpeaking = dialogue?.speaker === 'HER';
     const himSpeaking = dialogue?.speaker === 'HIM';
     const herMouth =
       liveVoiceSpeaker === 'HER'
-        ? clamp(liveVoiceLevel * 1.35, 0, 1)
-        : getSpeechMouthOpen(t, herSpeaking);
+        ? clamp(liveVoiceLevel * 1.15, 0, 1)
+        : hasRealVoiceTrack
+          ? 0
+          : getSpeechMouthOpen(t, herSpeaking);
     const himMouth =
       liveVoiceSpeaker === 'HIM'
-        ? clamp(liveVoiceLevel * 1.35, 0, 1)
-        : getSpeechMouthOpen(t, himSpeaking);
+        ? clamp(liveVoiceLevel * 1.15, 0, 1)
+        : hasRealVoiceTrack
+          ? 0
+          : getSpeechMouthOpen(t, himSpeaking);
 
     ctx.save();
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
@@ -144,20 +149,6 @@ export class PivotFilmEngine {
     vig.addColorStop(1, 'rgba(4, 6, 12, 0.62)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Subtle opening title card ("5:00 A.M. / THE PIVOT") fading out cleanly
-    if (t < 1.8) {
-      const a = 1 - smoothstep(1.1, 1.8, t);
-      ctx.save();
-      ctx.globalAlpha = a * 0.92;
-      ctx.fillStyle = '#E8ECF4';
-      ctx.font = '500 12px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('5:00 A.M.', CANVAS_W * 0.5, 86);
-      ctx.font = '600 30px "Cormorant Garamond", Georgia, serif';
-      ctx.fillText('THE PIVOT', CANVAS_W * 0.5, 118);
-      ctx.restore();
-    }
 
     // Crisp burned-in vertical social captions
     if (captionsOn && dialogue) {

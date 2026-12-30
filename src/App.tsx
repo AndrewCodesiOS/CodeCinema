@@ -14,13 +14,15 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { VoiceStudioPanel } from './components/VoiceStudioPanel';
+import { VoiceStudioPanel, type LiveMicFeedback } from './components/VoiceStudioPanel';
 import { CHESSAOS_BRAND } from './story/chessaosBrand';
 import { PivotAudioEngine } from './story/pivotAudio';
-import { CANVAS_H, CANVAS_W, PivotFilmEngine } from './story/pivotEngine';
+import { CANVAS_H, CANVAS_W, PivotFilmEngine25D } from './story25d/pivotEngine25d';
+import { exportTikTokMp4, isWebCodecsMp4Supported } from './story25d/tiktokMp4Exporter';
 import {
   DIALOGUE_LINES,
   formatShortTime,
+  getActiveDialogue,
   getShotAtTime,
   SHORT_DURATION,
   SHOTS,
@@ -32,10 +34,11 @@ type StudioTab = 'shots' | 'voices';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const engineRef = useRef<PivotFilmEngine | null>(null);
+  const engineRef = useRef<PivotFilmEngine25D | null>(null);
   const audioRef = useRef<PivotAudioEngine | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+  const exportAbortRef = useRef<AbortController | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -46,11 +49,13 @@ export default function App() {
   const [cleanFeed, setCleanFeed] = useState(false);
   const [activeTab, setActiveTab] = useState<StudioTab>('shots');
   const [isRecording, setIsRecording] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [readyDownload, setReadyDownload] = useState<{
     url: string;
     filename: string;
     sizeMb: string;
+    meta?: string;
   } | null>(null);
 
   // Voice studio state
@@ -63,6 +68,19 @@ export default function App() {
   const captionsRef = useRef(true);
   const safeZonesRef = useRef(false);
   const recordingRef = useRef(false);
+  const liveMicRef = useRef<LiveMicFeedback>({
+    active: false,
+    speaker: null,
+    level: 0,
+    time: null,
+  });
+
+  // Pre-fetch the 6 built-in AI voice tracks immediately on mount
+  useEffect(() => {
+    if (!audioRef.current) {
+      audioRef.current = new PivotAudioEngine();
+    }
+  }, []);
 
   useEffect(() => {
     captionsRef.current = captionsOn;
@@ -91,6 +109,10 @@ export default function App() {
   }, [muted, voiceoverOn]);
 
   const stopRecordingIfActive = useCallback(() => {
+    if (exportAbortRef.current) {
+      exportAbortRef.current.abort();
+      exportAbortRef.current = null;
+    }
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
     }
@@ -108,13 +130,17 @@ export default function App() {
             ? 0
             : timeRef.current;
 
-      timeRef.current = target;
-      setCurrentTime(target);
-      audio.seek(target);
-      audio.setPlaying(true);
+      const begin = () => {
+        timeRef.current = target;
+        setCurrentTime(target);
+        audio.seek(target);
+        audio.setPlaying(true);
 
-      playingRef.current = true;
-      setIsPlaying(true);
+        playingRef.current = true;
+        setIsPlaying(true);
+      };
+
+      void audio.ensureAiVoicesReady().then(begin);
     },
     [ensureAudio]
   );
@@ -171,30 +197,115 @@ export default function App() {
     [ensureAudio]
   );
 
-  // Direct 1080x1920 60fps MP4/WebM export (includes foley, score & all custom recorded/feminized voices!)
-  const handleRecordExport = useCallback(() => {
+  const handleLiveMicUpdate = useCallback((feedback: LiveMicFeedback) => {
+    liveMicRef.current = feedback;
+    if (feedback.active && feedback.time !== null) {
+      playingRef.current = false;
+      setIsPlaying(false);
+      audioRef.current?.setPlaying(false);
+      timeRef.current = feedback.time;
+    }
+  }, []);
+
+  // Direct TikTok-ready 1080×1920 30fps CFR H.264 + AAC-LC fast-start MP4 export!
+  // Uses deterministic offline WebCodecs + mp4-muxer (zero VFR glitches or dropped frames),
+  // with a clean non-fragmented 30fps L4.1 MediaRecorder fallback for browsers without WebCodecs.
+  const handleRecordExport = useCallback(async () => {
     if (recordingRef.current) {
+      stopRecordingIfActive();
       pausePlayback();
+      setExportStatus('Export cancelled.');
+      setExportProgress(0);
       return;
     }
 
     const canvas = canvasRef.current;
-    if (!canvas || typeof MediaRecorder === 'undefined') {
-      setExportStatus('Direct video export is not supported in this browser—use Clean Feed to screen record.');
+    const engine = engineRef.current;
+    if (!canvas || !engine) return;
+
+    // Pause live preview playback cleanly before rendering
+    playingRef.current = false;
+    setIsPlaying(false);
+    audioRef.current?.setPlaying(false);
+
+    const audio = ensureAudio();
+    setSafeZones(false);
+    safeZonesRef.current = false;
+
+    setReadyDownload((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+
+    // Primary path: True constant-frame-rate (30fps CFR) H.264 High/Main L4.1 + AAC-LC fast-start MP4
+    if (isWebCodecsMp4Supported()) {
+      const controller = new AbortController();
+      exportAbortRef.current = controller;
+      recordingRef.current = true;
+      setIsRecording(true);
+      setExportProgress(2);
+      setExportStatus('Preparing TikTok-ready 1080×1920 H.264 MP4...');
+
+      try {
+        const result = await exportTikTokMp4({
+          engine,
+          audio,
+          captionsOn: captionsRef.current,
+          fps: 30,
+          width: 1080,
+          height: 1920,
+          videoBitrate: 8_000_000,
+          audioBitrate: 192_000,
+          signal: controller.signal,
+          onProgress: (p01, stage) => {
+            setExportProgress(Math.round(p01 * 100));
+            setExportStatus(stage);
+          },
+        });
+
+        const url = URL.createObjectURL(result.blob);
+        setReadyDownload({
+          url,
+          filename: result.filename,
+          sizeMb: result.sizeMb,
+          meta: result.codecLabel,
+        });
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = result.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setExportStatus(`Ready · ${result.codecLabel} (${result.sizeMb} MB)`);
+        exportAbortRef.current = null;
+        recordingRef.current = false;
+        setIsRecording(false);
+        return;
+      } catch (err) {
+        exportAbortRef.current = null;
+        recordingRef.current = false;
+        setIsRecording(false);
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setExportStatus('Export cancelled.');
+          setExportProgress(0);
+          return;
+        }
+        // Fall through to upgraded MediaRecorder fallback if hardware WebCodecs fails
+      }
+    }
+
+    // Fallback path for browsers without WebCodecs (30fps non-fragmented H.264 L4.1)
+    if (typeof MediaRecorder === 'undefined') {
+      setExportStatus(
+        'Direct video export is not supported in this browser—use Clean Feed to screen record.'
+      );
       return;
     }
 
     try {
-      const audio = ensureAudio();
-      setSafeZones(false);
-      safeZonesRef.current = false;
-
-      setReadyDownload((prev) => {
-        if (prev) URL.revokeObjectURL(prev.url);
-        return null;
-      });
-
-      const videoStream = canvas.captureStream(60);
+      await audio.ensureAiVoicesReady();
+      const videoStream = canvas.captureStream(30);
       const audioStream = audio.getAudioStream();
       const combined = new MediaStream([
         ...videoStream.getVideoTracks(),
@@ -202,20 +313,20 @@ export default function App() {
       ]);
 
       const candidates: { mime: string; ext: 'mp4' | 'webm' }[] = [
-        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
-        { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1.640029,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1.4D4029,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1.640028,mp4a.40.2', ext: 'mp4' },
         { mime: 'video/mp4', ext: 'mp4' },
         { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
-        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
         { mime: 'video/webm', ext: 'webm' },
       ];
       const chosen = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime));
       const ext = chosen?.ext ?? 'webm';
       const blobType = chosen?.mime ?? 'video/webm';
-      const filename = `the-pivot-chessaos-9x16.${ext}`;
+      const filename = `the-pivot-chessaos-tiktok-1080x1920.${ext}`;
 
       const recorder = chosen
-        ? new MediaRecorder(combined, { mimeType: chosen.mime, videoBitsPerSecond: 10_000_000 })
+        ? new MediaRecorder(combined, { mimeType: chosen.mime, videoBitsPerSecond: 8_000_000 })
         : new MediaRecorder(combined);
 
       recordedChunksRef.current = [];
@@ -240,16 +351,18 @@ export default function App() {
       recorderRef.current = recorder;
       recordingRef.current = true;
       setIsRecording(true);
-      setExportStatus(`Rendering 1080×1920 ${ext.toUpperCase()}...`);
+      setExportProgress(0);
+      setExportStatus(`Recording 1080×1920 30fps ${ext.toUpperCase()}...`);
 
-      recorder.start(250);
+      // Omit timeslice so MediaRecorder writes one clean non-fragmented file
+      recorder.start();
       startPlayback(0);
     } catch {
       setExportStatus('Direct export failed here—use Clean Feed to screen record.');
       recordingRef.current = false;
       setIsRecording(false);
     }
-  }, [ensureAudio, pausePlayback, startPlayback]);
+  }, [ensureAudio, pausePlayback, startPlayback, stopRecordingIfActive]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -290,12 +403,15 @@ export default function App() {
     canvas.height = CANVAS_H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    engineRef.current = new PivotFilmEngine();
+    const engine = new PivotFilmEngine25D();
+    engineRef.current = engine;
     let rafId = 0;
     let lastTs = performance.now();
     let lastUiSync = 0;
+    let active = true;
 
     const tick = (now: number) => {
+      if (!active) return;
       const dt = Math.min(0.08, (now - lastTs) / 1000);
       lastTs = now;
 
@@ -319,15 +435,23 @@ export default function App() {
         }
       }
 
-      const liveVoice = audioRef.current?.getLiveVoiceState() ?? { level: 0, speaker: null };
+      const liveMic = liveMicRef.current;
+      const liveVoice = liveMic.active
+        ? { level: liveMic.level, speaker: liveMic.speaker }
+        : audioRef.current?.getLiveVoiceState() ?? { level: 0, speaker: null };
+      const activeLine = getActiveDialogue(timeRef.current);
+      const hasRealVoiceTrack =
+        liveMic.active ||
+        (activeLine ? audioRef.current?.hasAudioTrackForLine(activeLine.id) ?? false : false);
 
-      engineRef.current?.render(ctx, {
+      engine.render(ctx, {
         time: timeRef.current,
         captionsOn: captionsRef.current,
         safeZones: safeZonesRef.current,
         isPlaying: playingRef.current,
         liveVoiceLevel: liveVoice.level,
         liveVoiceSpeaker: liveVoice.speaker,
+        hasRealVoiceTrack,
       });
 
       rafId = requestAnimationFrame(tick);
@@ -335,7 +459,9 @@ export default function App() {
 
     rafId = requestAnimationFrame(tick);
     return () => {
+      active = false;
       cancelAnimationFrame(rafId);
+      engineRef.current = null;
       audioRef.current?.dispose();
     };
   }, [stopRecordingIfActive]);
@@ -434,7 +560,7 @@ export default function App() {
               </a>
             </div>
             <div className="mt-1 flex items-center justify-between gap-2 text-xs text-[#F2EFE9]/55">
-              <span>5:00 a.m. kitchen · Record voices &amp; export 9:16</span>
+              <span>Studio 2.5D · 5:00 a.m. kitchen short</span>
               <span className="font-timecode text-[11px] text-[#F2EFE9]/45 whitespace-nowrap shrink-0">
                 1080×1920 · 0:35
               </span>
@@ -513,7 +639,7 @@ export default function App() {
               </button>
             </div>
 
-            {/* Direct Video Download Button + Ready Save Link */}
+            {/* Direct TikTok-Ready MP4 Download Button + Ready Save Link */}
             <div className="space-y-2">
               <button
                 type="button"
@@ -528,19 +654,23 @@ export default function App() {
                   <span
                     aria-hidden="true"
                     className="absolute inset-y-0 left-0 bg-[#A6364A]/65 transition-all"
-                    style={{ width: `${progressPct}%` }}
+                    style={{
+                      width: `${exportAbortRef.current ? exportProgress : progressPct}%`,
+                    }}
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center gap-2">
                   {isRecording ? (
                     <>
                       <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                      <span>Rendering Video ({Math.round(progressPct)}%) — Stop</span>
+                      <span>
+                        Exporting MP4 ({Math.round(exportAbortRef.current ? exportProgress : progressPct)}%) — Cancel
+                      </span>
                     </>
                   ) : (
                     <>
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Download Video (1080×1920)</span>
+                      <span>Download TikTok MP4 (1080×1920)</span>
                     </>
                   )}
                 </span>
@@ -559,7 +689,7 @@ export default function App() {
                 </a>
               )}
 
-              {exportStatus && !readyDownload && (
+              {exportStatus && (
                 <p className="text-[11px] text-[#F2EFE9]/55 text-center">{exportStatus}</p>
               )}
             </div>
@@ -595,7 +725,7 @@ export default function App() {
                 ) : (
                   <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>Fallback Voices {voiceoverOn ? 'On' : 'Off'}</span>
+                <span>AI Voices {voiceoverOn ? 'On' : 'Off'}</span>
               </button>
 
               <button
@@ -727,6 +857,7 @@ export default function App() {
               onRecordedChange={handleRecordedChange}
               onFeminizeChange={handleFeminizeChange}
               onJumpToLine={(t) => startPlayback(t)}
+              onLiveMicUpdate={handleLiveMicUpdate}
             />
           )}
         </aside>
