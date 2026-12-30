@@ -140,7 +140,7 @@ export const VoiceStudioPanel: React.FC<VoiceStudioPanelProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-5">
+    <div className="px-6 py-4 pb-10 space-y-5">
       <input
         ref={fileInputRef}
         type="file"

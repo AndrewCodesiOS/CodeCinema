@@ -346,23 +346,25 @@ export default function App() {
 
   return (
     <div
-      className={`w-screen h-screen overflow-hidden flex select-none ${
+      className={`select-none flex ${
         cleanFeed
-          ? 'bg-black items-center justify-center'
-          : 'bg-[#07080B] text-[#F2EFE9] flex-col lg:flex-row'
+          ? 'fixed inset-0 w-screen h-screen overflow-hidden bg-black items-center justify-center'
+          : 'min-h-screen w-full lg:h-screen lg:overflow-hidden bg-[#07080B] text-[#F2EFE9] flex-col lg:flex-row'
       }`}
     >
       {/* Primary Stage: 100% Unobstructed 9:16 Vertical Film Frame */}
       <main
-        className={`flex-1 min-h-0 flex items-center justify-center ${
-          cleanFeed ? 'p-3 bg-black h-full' : 'p-4 sm:p-6 bg-[#050609]'
+        className={`flex items-center justify-center ${
+          cleanFeed
+            ? 'flex-1 min-h-0 p-3 bg-black h-full'
+            : 'w-full lg:flex-1 lg:min-h-0 p-4 sm:p-6 bg-[#050609]'
         }`}
       >
         <div
           className={`relative aspect-[9/16] max-w-full overflow-hidden bg-[#04060A] ${
             cleanFeed
               ? 'h-[96vh] max-w-[96vw] shadow-2xl'
-              : 'h-full max-h-[calc(100vh-3rem)] rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/10'
+              : 'h-[64vh] sm:h-[70vh] max-h-[680px] lg:h-full lg:max-h-[calc(100vh-3rem)] rounded-xl shadow-[0_24px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/10'
           }`}
         >
           <canvas
@@ -406,9 +408,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Right Studio Rail */}
+      {/* Right / Bottom Studio Rail (smoothly scrollable on both mobile and desktop) */}
       {!cleanFeed && (
-        <aside className="w-full lg:w-[430px] xl:w-[470px] shrink-0 border-t lg:border-t-0 lg:border-l border-white/8 bg-[#0C0E14] flex flex-col min-h-0 max-h-[45vh] lg:max-h-screen">
+        <aside className="w-full lg:w-[430px] xl:w-[470px] shrink-0 border-t lg:border-t-0 lg:border-l border-white/8 bg-[#0C0E14] flex flex-col lg:h-screen lg:overflow-y-auto">
           {/* Header */}
           <div className="px-6 pt-5 pb-3.5 border-b border-white/8">
             <div className="flex items-baseline justify-between gap-4">
@@ -660,7 +662,7 @@ export default function App() {
 
           {/* Tab Content */}
           {activeTab === 'shots' ? (
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
+            <div className="px-6 py-4 pb-10">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-xs font-medium text-[#F2EFE9]/60">Script Shot List</h2>
                 <span className="text-[11px] text-[#F2EFE9]/40">Click any beat to jump</span>

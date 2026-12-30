@@ -175,23 +175,6 @@ export class PivotFilmEngine {
       this.drawSafeZoneOverlay(ctx);
     }
 
-    // Whisper-subtle closing indie credit ("chessaos.com") on the final forehead-palm beat
-    if (t > 32.7 && t < SHORT_DURATION - 0.15) {
-      const creditIn = smoothstep(32.7, 33.35, t);
-      const creditOut = 1 - smoothstep(SHORT_DURATION - 0.9, SHORT_DURATION - 0.2, t);
-      const ca = Math.min(creditIn, creditOut) * 0.72;
-      if (ca > 0.02) {
-        ctx.save();
-        ctx.globalAlpha = ca;
-        drawChessaosEmblem(ctx, CANVAS_W * 0.5 - 52, 134, 15, 0.95);
-        ctx.fillStyle = '#DCE4EA';
-        ctx.font = '500 12px "JetBrains Mono", monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(CHESSAOS_BRAND.domain, CANVAS_W * 0.5 - 38, 138);
-        ctx.restore();
-      }
-    }
-
     // Subtle fade-in at 0:00 and serene fade-out at 0:34.5–0:35.4
     let fadeBlack = 0;
     if (t < 0.35) fadeBlack = 1 - t / 0.35;
