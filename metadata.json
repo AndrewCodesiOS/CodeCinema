@@ -1,0 +1,6 @@
+{
+  "name": "The Last Light — Procedural Short Film",
+  "description": "A real-time animated short film generated entirely in browser code, featuring six procedural cinema acts, dynamic lighting, an interactive Code Lens overlay, and a live synthesized Web Audio score.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
